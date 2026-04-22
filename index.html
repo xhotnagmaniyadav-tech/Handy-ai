@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Handy AI — Gesture Intelligence Platform</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+
+<style>
+:root {
+  --bg: #030800;
+  --accent: #7cffc4;
+  --accent2: #ff7c9c;
+  --accent3: #7cb8ff;
+  --text: #e8f5e9;
+  --text-dim: #4a6b55;
+  --surface: rgba(124, 255, 196, 0.04);
+  --border: rgba(124, 255, 196, 0.12);
+  --glow: rgba(124, 255, 196, 0.15);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 100%; height: 100%;
+  background: var(--bg);
+  color: var(--text);
+  font-family: 'Space Grotesk', sans-serif;
+  overflow: hidden;
+  cursor: none;
+}
+
+/* ── FILM GRAIN ── */
+#grain {
+  position: fixed; inset: 0; z-index: 9998;
+  pointer-events: none;
+  opacity: .38;
+}
+#grain canvas { width: 100%; height: 100%; }
+
+/* ── TOP STRIPE ── */
+#topstripe {
+  position: fixed; top: 0; left: 0; right: 0;
+  height: 2px; z-index: 9999; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--accent), var(--accent2), var(--accent3), var(--accent), transparent);
+  background-size: 300% 100%;
+  animation: stripe 3s linear infinite;
+}
+@keyframes stripe {
+  0% { background-position: 0% 0% }
+  100% { background-position: 300% 0% }
+}
+
+/* ── CUSTOM CURSOR ── */
+#cursor {
+  position: fixed; z-index: 10000; pointer-events: none;
+  width: 12px; height: 12px;
+  background: var(--accent);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  transition: transform .1s, opacity .2s;
+  box-shadow: 0 0 16px var(--accent), 0 0 32px rgba(124,255,196,.4);
+  mix-blend-mode: screen;
+}
+#cursor-ring {
+  position: fixed; z-index: 9999; pointer-events: none;
+  width: 36px; height: 36px;
+  border: 1px solid rgba(124,255,196,.5);
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  transition: transform .18s ease, width .2s, height .2s;
+}
+
+/* ══════════════════════════════
+   SPLASH
+══════════════════════════════ */
+#splash {
+  position: fixed; inset: 0; z-index: 100;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 0;
+  background: var(--bg);
+  transition: opacity .9s ease, transform .9s ease;
+}
+#splash.fade-out {
+  opacity: 0; transform: scale(1.04);
+  pointer-events: none;
+}
+
+/* Background orbs */
+#splash::before {
+  content: '';
+  position: absolute; inset: 0; pointer-events: none;
+  background:
+    radial-gradient(ellipse 60% 50% at 20% 30%, rgba(124,255,196,.07) 0%, transparent 60%),
+    radial-gradient(ellipse 50% 60% at 80% 70%, rgba(124,184,255,.06) 0%, transparent 60%),
+    radial-gradient(ellipse 40% 40% at 50% 50%, rgba(255,124,156,.04) 0%, transparent 60%);
+}
+
+.splash-inner {
+  position: relative;
+  display: flex; flex-direction: column;
+  align-items: center; gap: 28px;
+  max-width: 680px; padding: 0 24px;
+  text-align: center;
+}
+
+/* Logo */
+.logo-wrap {
+  position: relative;
+  display: inline-flex; align-items: center; gap: 16px;
+  margin-bottom: 4px;
+}
+.logo-icon {
+  width: 64px; height: 64px;
+  position: relative;
+  animation: logoFloat 4s ease-in-out infinite;
+}
+@keyframes logoFloat {
+  0%,100% { transform: translateY(0) rotate(0deg); }
+  50% { transform: translateY(-8px) rotate(3deg); }
+}
+.logo-icon svg { width: 100%; height: 100%; }
+.logo-text {
+  font-size: clamp(52px, 8vw, 88px);
+  font-weight: 800;
+  letter-spacing: -3px;
+  line-height: 1;
+  background: linear-gradient(135deg, #7cffc4 0%, #7cb8ff 40%, #ff7c9c 80%, #7cffc4 100%);
+  background-size: 300% 300%;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  animation: logoGrad 5s ease infinite;
+}
+@keyframes logoGrad {
+  0%,100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+}
+
+.subtitle {
+  font-family: 'DM Mono', monospace;
+  font-size: clamp(11px, 1.4vw, 14px);
+  font-weight: 400;
+  letter-spacing: .25em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+/* Pulsing rings */
+.rings-wrap {
+  position: relative;
+  width: 120px; height: 120px;
+  margin: 8px 0;
+}
+.ring {
+  position: absolute; border-radius: 50%;
+  border: 1px solid var(--accent);
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%) scale(1);
+  opacity: 0;
+  animation: ringPulse 2.4s ease-out infinite;
+}
+.ring:nth-child(1) { width: 40px; height: 40px; animation-delay: 0s; }
+.ring:nth-child(2) { width: 40px; height: 40px; animation-delay: .8s; border-color: var(--accent3); }
+.ring:nth-child(3) { width: 40px; height: 40px; animation-delay: 1.6s; border-color: var(--accent2); }
+.ring-center {
+  position: absolute; top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  width: 14px; height: 14px; border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 20px var(--accent), 0 0 40px rgba(124,255,196,.4);
+}
+@keyframes ringPulse {
+  0% { opacity: .8; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(5.5); }
+}
+
+/* Feature pills */
+.pills {
+  display: flex; flex-wrap: wrap; justify-content: center; gap: 10px;
+}
+.pill {
+  font-family: 'DM Mono', monospace;
+  font-size: 11px; letter-spacing: .12em;
+  text-transform: uppercase;
+  padding: 7px 16px;
+  border-radius: 100px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--accent);
+  backdrop-filter: blur(8px);
+  transition: border-color .3s, box-shadow .3s;
+}
+.pill:hover {
+  border-color: var(--accent);
+  box-shadow: 0 0 16px var(--glow);
+}
+
+/* CTA */
+.cta-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+#cta-btn {
+  position: relative; overflow: hidden;
+  font-family: 'Space Grotesk', sans-serif;
+  font-size: 15px; font-weight: 700;
+  letter-spacing: .08em; text-transform: uppercase;
+  padding: 16px 48px; border-radius: 6px;
+  border: 1px solid var(--accent);
+  background: transparent;
+  color: var(--bg);
+  cursor: none;
+  transition: box-shadow .3s, transform .2s;
+  background: linear-gradient(135deg, var(--accent) 0%, #4dffaa 100%);
+  box-shadow: 0 0 24px rgba(124,255,196,.35), 0 0 60px rgba(124,255,196,.12);
+}
+#cta-btn::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(90deg, transparent 0%, rgba(255,255,255,.25) 50%, transparent 100%);
+  transform: translateX(-100%);
+  animation: shimmer 2.5s ease-in-out infinite;
+}
+@keyframes shimmer {
+  0% { transform: translateX(-100%); }
+  60%,100% { transform: translateX(100%); }
+}
+#cta-btn:hover {
+  box-shadow: 0 0 40px rgba(124,255,196,.6), 0 0 80px rgba(124,255,196,.2);
+  transform: scale(1.03);
+}
+#cta-btn:active { transform: scale(.98); }
+
+.cta-note {
+  font-family: 'DM Mono', monospace;
+  font-size: 10px; letter-spacing: .15em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+/* ══════════════════════════════
+   MAIN APP
+══════════════════════════════ */
+#app {
+  position: fixed; inset: 0; z-index: 10;
+  display: flex; flex-direction: column;
+  opacity: 0; pointer-events: none;
+  transition: opacity .8s ease .3s;
+}
+#app.visible {
+  opacity: 1; pointer-events: all;
+}
+
+/* Video + canvas */
+#video-wrap {
+  position: absolute; inset: 0;
+}
+#video {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  transform: scaleX(-1);
+  filter: brightness(.55) saturate(.7);
+}
+#overlay {
+  position: absolute; inset: 0;
+  transform: scaleX(-1);
+}
+
+/* Vignette */
+#vignette {
+  position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 80% 80% at 50% 50%, transparent 40%, rgba(3,8,0,.85) 100%);
+}
+
+/* HUD Header */
+#hud-header {
+  position: absolute; top: 16px; left: 0; right: 0;
+  display: flex; justify-content: space-between; align-items: center;
+  padding: 0 24px; z-index: 20; pointer-events: none;
+}
+.hud-logo {
+  font-size: 18px; font-weight: 800; letter-spacing: -1px;
+  background: linear-gradient(135deg, var(--accent), var(--accent3));
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text;
+}
+.hud-status {
+  display: flex; align-items: center; gap: 8px;
+  font-family: 'DM Mono', monospace; font-size: 10px;
+  letter-spacing: .15em; text-transform: uppercase; color: var(--text-dim);
+}
+.status-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: var(--accent2);
+  box-shadow: 0 0 8px var(--accent2);
+  animation: blink 1.4s ease infinite;
+}
+.status-dot.active { background: var(--accent); box-shadow: 0 0 8px var(--accent); animation: none; }
+@keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: .2; } }
+
+/* Stats panel */
+#stats-panel {
+  position: absolute; top: 60px; left: 24px;
+  display: flex; flex-direction: column; gap: 8px;
+  z-index: 20; pointer-events: none;
+}
+.stat-item {
+  font-family: 'DM Mono', monospace; font-size: 10px;
+  letter-spacing: .1em; text-transform: uppercase;
+  color: var(--text-dim);
+  display: flex; gap: 10px; align-items: center;
+}
+.stat-val {
+  color: var(--accent); font-weight: 500;
+  min-width: 48px;
+}
+
+/* Gesture label */
+#gesture-label {
+  position: absolute; bottom: 48px; left: 50%;
+  transform: translateX(-50%);
+  z-index: 20; pointer-events: none;
+  font-family: 'DM Mono', monospace;
+  font-size: clamp(11px, 1.6vw, 14px);
+  letter-spacing: .25em; text-transform: uppercase;
+  color: var(--accent);
+  background: rgba(3,8,0,.7);
+  border: 1px solid var(--border);
+  padding: 8px 24px; border-radius: 4px;
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  transition: opacity .3s;
+  white-space: nowrap;
+}
+#gesture-label.show { opacity: 1; }
+
+/* Trail canvas */
+#trail-canvas {
+  position: absolute; inset: 0; z-index: 15;
+  pointer-events: none;
+  transform: scaleX(-1);
+}
+
+/* Scanlines overlay */
+#scanlines {
+  position: absolute; inset: 0; z-index: 16; pointer-events: none;
+  background: repeating-linear-gradient(
+    0deg,
+    transparent, transparent 2px,
+    rgba(0,0,0,.08) 2px, rgba(0,0,0,.08) 4px
+  );
+}
+
+/* ── Loading indicator ── */
+#loading {
+  position: absolute; inset: 0; z-index: 30;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 20px;
+  background: var(--bg);
+  font-family: 'DM Mono', monospace; font-size: 11px;
+  letter-spacing: .2em; text-transform: uppercase; color: var(--text-dim);
+  transition: opacity .5s;
+}
+#loading.hidden { opacity: 0; pointer-events: none; }
+.loader-ring {
+  width: 48px; height: 48px; border-radius: 50%;
+  border: 1px solid var(--border);
+  border-top-color: var(--accent);
+  animation: spin 1s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<!-- Top stripe -->
+<div id="topstripe"></div>
+
+<!-- Film grain -->
+<div id="grain"><canvas id="grainCanvas"></canvas></div>
+
+<!-- Custom cursor -->
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+
+<!-- ══ SPLASH ══ -->
+<div id="splash">
+  <div class="splash-inner">
+
+    <div class="logo-wrap">
+      <div class="logo-icon">
+        <svg viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- Stylized hand -->
+          <rect x="24" y="8" width="6" height="22" rx="3" fill="url(#g1)" opacity=".9"/>
+          <rect x="32" y="5" width="6" height="25" rx="3" fill="url(#g1)"/>
+          <rect x="40" y="8" width="6" height="22" rx="3" fill="url(#g1)" opacity=".9"/>
+          <rect x="16" y="12" width="6" height="18" rx="3" fill="url(#g1)" opacity=".8"/>
+          <rect x="14" y="28" width="36" height="22" rx="6" fill="url(#g1)" opacity=".85"/>
+          <!-- Circuit lines -->
+          <circle cx="32" cy="39" r="3" fill="#030800" opacity=".6"/>
+          <line x1="32" y1="36" x2="32" y2="30" stroke="url(#g1)" stroke-width="1" opacity=".4"/>
+          <defs>
+            <linearGradient id="g1" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#7cffc4"/>
+              <stop offset="50%" stop-color="#7cb8ff"/>
+              <stop offset="100%" stop-color="#ff7c9c"/>
+            </linearGradient>
+          </defs>
+        </svg>
+      </div>
+      <span class="logo-text">Handy AI</span>
+    </div>
+
+    <div class="subtitle">Gesture Intelligence Platform</div>
+
+    <div class="rings-wrap">
+      <div class="ring"></div>
+      <div class="ring"></div>
+      <div class="ring"></div>
+      <div class="ring-center"></div>
+    </div>
+
+    <div class="pills">
+      <div class="pill">⚡ Real-time Tracking</div>
+      <div class="pill">✦ 21 Landmarks</div>
+      <div class="pill">◈ Gesture Recognition</div>
+      <div class="pill">⬡ Multi-hand</div>
+    </div>
+
+    <div class="cta-wrap">
+      <button id="cta-btn">Enter Experience</button>
+      <div class="cta-note">Camera access required · No data stored</div>
+    </div>
+
+  </div>
+</div>
+
+<!-- ══ APP ══ -->
+<div id="app">
+  <div id="loading">
+    <div class="loader-ring"></div>
+    <span>Initializing MediaPipe</span>
+  </div>
+
+  <div id="video-wrap">
+    <video id="video" playsinline autoplay muted></video>
+    <canvas id="overlay"></canvas>
+    <canvas id="trail-canvas"></canvas>
+    <div id="scanlines"></div>
+    <div id="vignette"></div>
+  </div>
+
+  <div id="hud-header">
+    <div class="hud-logo">Handy AI</div>
+    <div class="hud-status">
+      <div class="status-dot" id="status-dot"></div>
+      <span id="status-text">Waiting for hands</span>
+    </div>
+  </div>
+
+  <div id="stats-panel">
+    <div class="stat-item"><span>FPS</span><span class="stat-val" id="stat-fps">—</span></div>
+    <div class="stat-item"><span>Hands</span><span class="stat-val" id="stat-hands">0</span></div>
+    <div class="stat-item"><span>Fingers</span><span class="stat-val" id="stat-fingers">—</span></div>
+    <div class="stat-item"><span>Gesture</span><span class="stat-val" id="stat-gesture">—</span></div>
+  </div>
+
+  <div id="gesture-label" class=""></div>
+</div>
+
+<!-- MediaPipe -->
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/control_utils/control_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+
+<script>
+/* ─── Film grain ─── */
+(function() {
+  const canvas = document.getElementById('grainCanvas');
+  const ctx = canvas.getContext('2d');
+  let w, h;
+  function resize() {
+    w = canvas.width = window.innerWidth;
+    h = canvas.height = window.innerHeight;
+  }
+  resize();
+  window.addEventListener('resize', resize);
+
+  function drawGrain() {
+    const img = ctx.createImageData(w, h);
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const v = Math.random() * 255 | 0;
+      d[i] = d[i+1] = d[i+2] = v;
+      d[i+3] = 18;
+    }
+    ctx.putImageData(img, 0, 0);
+    requestAnimationFrame(drawGrain);
+  }
+  drawGrain();
+})();
+
+/* ─── Custom cursor ─── */
+const cursor = document.getElementById('cursor');
+const cursorRing = document.getElementById('cursor-ring');
+let mx = -100, my = -100;
+window.addEventListener('mousemove', e => {
+  mx = e.clientX; my = e.clientY;
+  cursor.style.left = mx + 'px';
+  cursor.style.top = my + 'px';
+  cursorRing.style.left = mx + 'px';
+  cursorRing.style.top = my + 'px';
+});
+
+/* ─── Splash ─── */
+document.getElementById('cta-btn').addEventListener('click', startApp);
+
+function startApp() {
+  const splash = document.getElementById('splash');
+  splash.classList.add('fade-out');
+  const app = document.getElementById('app');
+  app.style.opacity = '1';
+  app.style.pointerEvents = 'all';
+  setTimeout(initCamera, 600);
+}
+
+/* ─── Trail system ─── */
+const trailCanvas = document.getElementById('trail-canvas');
+const trailCtx = trailCanvas.getContext('2d');
+const trails = {}; // keyed by finger tip index
+
+function resizeCanvases() {
+  const oc = document.getElementById('overlay');
+  const video = document.getElementById('video');
+  const rect = video.getBoundingClientRect();
+  [oc, trailCanvas].forEach(c => {
+    c.width = rect.width || window.innerWidth;
+    c.height = rect.height || window.innerHeight;
+    c.style.width = '100%';
+    c.style.height = '100%';
+  });
+}
+window.addEventListener('resize', resizeCanvases);
+
+/* ─── FPS ─── */
+let fps = 0, lastTime = performance.now(), frameCount = 0;
+function updateFPS() {
+  frameCount++;
+  const now = performance.now();
+  const dt = now - lastTime;
+  if (dt >= 1000) {
+    fps = Math.round(frameCount * 1000 / dt);
+    document.getElementById('stat-fps').textContent = fps;
+    frameCount = 0;
+    lastTime = now;
+  }
+}
+
+/* ─── Gesture detection ─── */
+function detectGesture(landmarks) {
+  const tips = [4, 8, 12, 16, 20];
+  const pips = [3, 6, 10, 14, 18];
+  const mcp = [2, 5, 9, 13, 17];
+
+  // Extended fingers (tip above pip)
+  const fingers = tips.map((tip, i) => {
+    if (i === 0) {
+      // Thumb: compare x
+      return landmarks[tip].x < landmarks[pips[i]].x;
+    }
+    return landmarks[tip].y < landmarks[pips[i]].y;
+  });
+
+  const count = fingers.filter(Boolean).length;
+
+  if (fingers[1] && !fingers[2] && !fingers[3] && !fingers[4]) return { name: 'Point', emoji: '☝️', count };
+  if (fingers[1] && fingers[2] && !fingers[3] && !fingers[4]) return { name: 'Peace', emoji: '✌️', count };
+  if (!fingers[0] && !fingers[1] && !fingers[2] && !fingers[3] && !fingers[4]) return { name: 'Fist', emoji: '✊', count };
+  if (fingers[0] && fingers[1] && fingers[2] && fingers[3] && fingers[4]) return { name: 'Open Hand', emoji: '🖐️', count };
+  if (fingers[0] && !fingers[1] && !fingers[2] && !fingers[3] && fingers[4]) return { name: 'Rock On', emoji: '🤘', count };
+  if (!fingers[0] && fingers[1] && !fingers[2] && !fingers[3] && !fingers[4] && !fingers[2]) return { name: 'Point', emoji: '☝️', count };
+  if (fingers[0] && fingers[1] && !fingers[2] && !fingers[3] && !fingers[4]) return { name: 'Gun', emoji: '👆', count };
+  if (!fingers[0] && !fingers[1] && !fingers[2] && !fingers[3] && fingers[4]) return { name: 'Pinky', emoji: '🤙', count };
+  if (fingers[1] && fingers[2] && fingers[3] && fingers[4] && !fingers[0]) return { name: 'Four', emoji: '🖖', count };
+
+  return { name: `${count} Finger${count !== 1 ? 's' : ''}`, emoji: '', count };
+}
+
+/* ─── Drawing ─── */
+const ACCENT = '#7cffc4';
+const ACCENT2 = '#ff7c9c';
+const ACCENT3 = '#7cb8ff';
+const COLORS = [ACCENT, ACCENT3, ACCENT2];
+
+function drawHandSkeleton(ctx, landmarks, handIdx) {
+  const color = COLORS[handIdx % COLORS.length];
+  const W = ctx.canvas.width, H = ctx.canvas.height;
+
+  const connections = window.HAND_CONNECTIONS || [
+    [0,1],[1,2],[2,3],[3,4],
+    [0,5],[5,6],[6,7],[7,8],
+    [0,9],[9,10],[10,11],[11,12],
+    [0,13],[13,14],[14,15],[15,16],
+    [0,17],[17,18],[18,19],[19,20],
+    [5,9],[9,13],[13,17]
+  ];
+
+  // Draw bones
+  ctx.lineWidth = 1.5;
+  connections.forEach(([a, b]) => {
+    const pa = landmarks[a], pb = landmarks[b];
+    ctx.beginPath();
+    ctx.moveTo(pa.x * W, pa.y * H);
+    ctx.lineTo(pb.x * W, pb.y * H);
+    const grad = ctx.createLinearGradient(pa.x * W, pa.y * H, pb.x * W, pb.y * H);
+    grad.addColorStop(0, color + 'cc');
+    grad.addColorStop(1, color + '55');
+    ctx.strokeStyle = grad;
+    ctx.stroke();
+  });
+
+  // Draw joints
+  landmarks.forEach((lm, i) => {
+    const x = lm.x * W, y = lm.y * H;
+    const isTip = [4, 8, 12, 16, 20].includes(i);
+    const r = isTip ? 6 : 3.5;
+
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = isTip ? color : color + '99';
+    ctx.fill();
+
+    if (isTip) {
+      // Glow ring
+      ctx.beginPath();
+      ctx.arc(x, y, r + 4, 0, Math.PI * 2);
+      ctx.strokeStyle = color + '40';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // Pulse
+      ctx.beginPath();
+      ctx.arc(x, y, r + 8 + Math.sin(Date.now() * .006) * 4, 0, Math.PI * 2);
+      ctx.strokeStyle = color + '18';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+  });
+
+  // Wrist label
+  const wrist = landmarks[0];
+  ctx.fillStyle = color + 'bb';
+  ctx.font = '500 9px DM Mono, monospace';
+  ctx.letterSpacing = '.1em';
+  ctx.fillText(handIdx === 0 ? 'LEFT' : 'RIGHT', wrist.x * W - 12, wrist.y * H + 20);
+}
+
+function updateTrails(landmarks, handIdx) {
+  const color = COLORS[handIdx % COLORS.length];
+  const tipIds = [4, 8, 12, 16, 20];
+  const W = trailCanvas.width, H = trailCanvas.height;
+
+  tipIds.forEach(tipId => {
+    const key = `${handIdx}-${tipId}`;
+    if (!trails[key]) trails[key] = [];
+    const lm = landmarks[tipId];
+    trails[key].push({ x: lm.x * W, y: lm.y * H, t: Date.now(), color });
+  });
+
+  // Prune old points
+  const now = Date.now();
+  Object.keys(trails).forEach(k => {
+    trails[k] = trails[k].filter(p => now - p.t < 700);
+    if (trails[k].length === 0) delete trails[k];
+  });
+}
+
+function drawTrails() {
+  trailCtx.clearRect(0, 0, trailCanvas.width, trailCanvas.height);
+  const now = Date.now();
+  Object.values(trails).forEach(pts => {
+    if (pts.length < 2) return;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i];
+      const age = now - b.t;
+      const alpha = Math.max(0, 1 - age / 700);
+      trailCtx.beginPath();
+      trailCtx.moveTo(a.x, a.y);
+      trailCtx.lineTo(b.x, b.y);
+      trailCtx.strokeStyle = b.color + Math.round(alpha * 180).toString(16).padStart(2,'0');
+      trailCtx.lineWidth = Math.max(.5, alpha * 3);
+      trailCtx.lineCap = 'round';
+      trailCtx.stroke();
+    }
+  });
+}
+
+/* ─── Camera & MediaPipe ─── */
+let gestureTimeout;
+
+async function initCamera() {
+  const video = document.getElementById('video');
+  const overlayCanvas = document.getElementById('overlay');
+  const loading = document.getElementById('loading');
+  const statusDot = document.getElementById('status-dot');
+  const statusText = document.getElementById('status-text');
+  const gestureLabel = document.getElementById('gesture-label');
+
+  resizeCanvases();
+  window.addEventListener('resize', resizeCanvases);
+
+  const hands = new Hands({
+    locateFile: f => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${f}`
+  });
+  hands.setOptions({
+    maxNumHands: 2,
+    modelComplexity: 1,
+    minDetectionConfidence: 0.7,
+    minTrackingConfidence: 0.5
+  });
+
+  hands.onResults(results => {
+    updateFPS();
+    const ctx = overlayCanvas.getContext('2d');
+    const W = overlayCanvas.width, H = overlayCanvas.height;
+    ctx.clearRect(0, 0, W, H);
+
+    // Draw video frame dimly (already done by video element)
+    if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+      statusDot.classList.add('active');
+      statusText.textContent = `${results.multiHandLandmarks.length} hand${results.multiHandLandmarks.length > 1 ? 's' : ''} detected`;
+      document.getElementById('stat-hands').textContent = results.multiHandLandmarks.length;
+
+      let totalFingers = 0;
+      let dominantGesture = null;
+
+      results.multiHandLandmarks.forEach((landmarks, i) => {
+        drawHandSkeleton(ctx, landmarks, i);
+        updateTrails(landmarks, i);
+        const g = detectGesture(landmarks);
+        totalFingers += g.count;
+        if (!dominantGesture || g.count > dominantGesture.count) dominantGesture = g;
+      });
+
+      document.getElementById('stat-fingers').textContent = totalFingers;
+
+      if (dominantGesture) {
+        const label = `${dominantGesture.emoji} ${dominantGesture.name}`.trim();
+        document.getElementById('stat-gesture').textContent = dominantGesture.name;
+        gestureLabel.textContent = label;
+        gestureLabel.classList.add('show');
+        clearTimeout(gestureTimeout);
+        gestureTimeout = setTimeout(() => gestureLabel.classList.remove('show'), 2000);
+      }
+    } else {
+      statusDot.classList.remove('active');
+      statusText.textContent = 'Waiting for hands';
+      document.getElementById('stat-hands').textContent = '0';
+      document.getElementById('stat-fingers').textContent = '—';
+      document.getElementById('stat-gesture').textContent = '—';
+      // Clear stale trails when no hands
+      Object.keys(trails).forEach(k => delete trails[k]);
+    }
+
+    drawTrails();
+  });
+
+  const camera = new Camera(video, {
+    onFrame: async () => { await hands.send({ image: video }); },
+    width: 1280, height: 720
+  });
+
+  try {
+    await camera.start();
+    setTimeout(() => {
+      loading.classList.add('hidden');
+      resizeCanvases();
+    }, 1800);
+  } catch (e) {
+    loading.innerHTML = `<div style="color:var(--accent2);font-family:'DM Mono',monospace;font-size:12px;letter-spacing:.1em;text-align:center;padding:24px">
+      Camera access denied.<br><span style="color:var(--text-dim);font-size:10px">Allow camera in browser settings and reload.</span>
+    </div>`;
+  }
+
+  // Trail animation loop
+  function loop() {
+    drawTrails();
+    requestAnimationFrame(loop);
+  }
+  loop();
+}
+</script>
+</body>
+</html>
